@@ -6,11 +6,13 @@
 # Con la lista, dice también qué ficheros no tienen stats (trabajos que no llegaron a correr lar).
 # Con RETRY_LIST=<fichero> (y la lista) escribe ahí los ficheros sin stats y los que fallaron, con
 # la primera línea de la lista como cabecera: para relanzarlos con LIST=... en submit.sh.
+# Los stats se leen con find: con un glob, a partir de ~10.000 ficheros (7 GeV: 27.285) se pasa ARG_MAX y
+# cat no lee nada ("No hay stats_*.txt").
 set -u
 DIR=${1:?uso: summarize.sh <dir> [lista]}
 LIST=${2:-}
 
-cat "$DIR"/stats_*.txt 2>/dev/null | awk '
+find "$DIR" -maxdepth 1 -name 'stats_*.txt' -exec cat {} + | awk '
 function v(k,  i,a){ for(i=1;i<=NF;i++){ split($i,a,"="); if(a[1]==k) return a[2] } return "" }
 {
   n++; st=v("status"); ev=v("events"); w=v("wall_s"); r=v("maxrss_kb"); h=v("vmhwm_kb"); b=v("out_bytes")
@@ -55,7 +57,7 @@ if [[ -n "$LIST" ]]; then
         {
             grep -m1 '^#' "$LIST" || true
             for url in ${missing[@]+"${missing[@]}"}; do echo "$url"; done
-            cat "$DIR"/stats_*.txt 2>/dev/null | awk '{ st=""; inp=""; for(i=1;i<=NF;i++){ split($i,a,"="); if(a[1]=="status")st=a[2]; if(a[1]=="input")inp=substr($i,7) } if(st!="0" && inp!="")print inp }'
+            find "$DIR" -maxdepth 1 -name 'stats_*.txt' -exec cat {} + | awk '{ st=""; inp=""; for(i=1;i<=NF;i++){ split($i,a,"="); if(a[1]=="status")st=a[2]; if(a[1]=="input")inp=substr($i,7) } if(st!="0" && inp!="")print inp }'
         } > "$RETRY_LIST"
         echo "Lista para relanzar: $RETRY_LIST ($(grep -c -v '^#' "$RETRY_LIST") ficheros)"
     fi
