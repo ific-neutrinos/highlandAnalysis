@@ -11,6 +11,8 @@
 #   LIST           lista dentro de pdsp_runtime/lists (por defecto filelist_${MODE}.txt)
 #   FILES_PER_JOB  ficheros por trabajo               (por defecto 1)
 #   NEVENTS        eventos por fichero                (por defecto -1, todos)
+#   BEAM_MOM       momento nominal del haz en GeV (NominalBeamMom del fcl, 6.0 por defecto): elige la PID
+#                  de la instrumentación del haz en el módulo y los cortes de calidad del haz del análisis
 #   DEBUG_GDB      1: corre lar bajo gdb (primer fichero del trabajo) y sale
 #   INPUT_TAR_DIR_LOCAL: directorio del tarball en cvmfs (justin-cvmfs-upload)
 #
@@ -98,6 +100,11 @@ step "lar: $(command -v lar); HIGHLANDPATH=$HIGHLANDPATH; HIGHLANDPDPATH=$HIGHLA
 FCL="CreateHighlandMiniTree_${MODE}.fcl"
 OUT_DEFAULT="minitree_${MODE}.root"   # fileName del TFileService en el fcl
 cp "$RT/fcl/"CreateHighlandMiniTree*.fcl . || { echo "ERROR: fcl copy failed"; exit 1; }
+if [[ -n "${BEAM_MOM:-}" ]]; then   # la última asignación del fcl manda
+    [[ "$BEAM_MOM" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "ERROR: BEAM_MOM=$BEAM_MOM no es un número"; exit 1; }
+    printf '\nphysics.analyzers.highlandana.NominalBeamMom: %s\n' "$BEAM_MOM" >> "$FCL"   # el fcl no acaba en salto de línea
+fi
+step "NominalBeamMom: $(grep -h 'highlandana.NominalBeamMom' "$FCL" | tail -1)"
 cp "$RT/data/dEdxrestemplates.root" .     || { echo "ERROR: data copy failed"; exit 1; }
 
 TIME_CMD=()

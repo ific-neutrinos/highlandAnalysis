@@ -14,7 +14,8 @@
 # por defecto filelist_<mode>.txt), FILES_PER_JOB (ficheros por trabajo, 1 por defecto; subir
 # WALL_SECONDS en proporción: hasta ~40 min por fichero de MC lejos de FNAL), RSS_MIB (8000 por
 # defecto: VmHWM máxima 6,96 GB en FermiGrid, workflow 23390),
-# WALL_SECONDS, DRYRUN=1 (solo imprime el comando).
+# WALL_SECONDS, BEAM_MOM (momento nominal en GeV para el NominalBeamMom del fcl; si la lista lleva
+# <N>GeV en el nombre, se toma de ahí y tienen que coincidir; si no lo lleva, obligatorio), DRYRUN=1 (solo imprime el comando).
 set -eu
 [[ $# -lt 3 ]] && { sed -n '2,17p' "$0"; exit 1; }
 MODE=$1; N=$2; TARDIR=$3; NEV=${4:--1}
@@ -25,8 +26,18 @@ DATE=$(date +%Y%m%d)
 WFFILE=$(mktemp)
 DEST="https://fndcadoor.fnal.gov:2880/dune/scratch/users/$USER"
 
+# momento nominal: del nombre de la lista (filelist_mc_7GeV_v1.txt -> 7) si no se da; si se dan los dos, iguales
+LISTMOM=$(sed -n 's/.*_\([0-9][0-9]*\)GeV_.*/\1/p' <<< "${LIST:-}")
+if [[ -n "$LISTMOM" && -n "${BEAM_MOM:-}" ]] && ! awk -v a="$LISTMOM" -v b="$BEAM_MOM" 'BEGIN{exit !(a == b)}'; then
+    echo "ERROR: BEAM_MOM=$BEAM_MOM y la lista $LIST ($LISTMOM GeV) no coinciden"; exit 1
+fi
+BEAM_MOM=${BEAM_MOM:-$LISTMOM}
+# sin <N>GeV en el nombre (p. ej. retry_<wf>.txt) hay que darlo: si no, saldría el 6.0 del fcl sin avisar
+[[ -n "$BEAM_MOM" ]] || { echo "ERROR: la lista no lleva <N>GeV en el nombre: dar BEAM_MOM=<GeV>"; exit 1; }
+echo "Momento nominal del haz: $BEAM_MOM GeV"
+
 CMD=(justin simple-workflow
-     --description "pdsp minitree $MODE $DATE"
+     --description "pdsp minitree $MODE ${BEAM_MOM:+${BEAM_MOM}GeV }$DATE"
      --monte-carlo "$N"
      --jobscript "$HERE/pdsp_minitree.jobscript"
      --rss-mib "${RSS_MIB:-8000}"
@@ -39,6 +50,7 @@ CMD=(justin simple-workflow
      --output-pattern "stats_*.txt:$DEST"
      --workflow-id-file "$WFFILE")
 [[ -n "${LIST:-}" ]] && CMD+=(--env LIST="$LIST")
+[[ -n "$BEAM_MOM" ]] && CMD+=(--env BEAM_MOM="$BEAM_MOM")
 [[ -n "${FILES_PER_JOB:-}" ]] && CMD+=(--env FILES_PER_JOB="$FILES_PER_JOB")
 [[ -n "${IMAGE:-}" ]] && CMD+=(--image "$IMAGE")
 if [[ -n "${SITES:-}" ]]; then
