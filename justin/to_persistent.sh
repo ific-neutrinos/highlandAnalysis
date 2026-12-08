@@ -46,11 +46,19 @@ export VAULT_TOKEN_FILE_PERSIST=${PERSIST_VAULT_TOKEN_FILE:-/tmp/vt_interactive_
 # ifdh, si ve el token a punto de caducar, lanza su propio htgettoken (-a htvaultprod.fnal.gov -i dune) sin rol ni
 # fichero de vault: se quedaba esperando una autenticación por navegador que no se ve (28-nov-2026, copia colgada).
 # htgettoken lee HTGETTOKENOPTS: así también el de ifdh usa el rol interactive y nuestra vault, sin navegador.
-export HTGETTOKENOPTS="-r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST"
+# CA de la vault (8-dic-2026): el certificado de htvaultprod.fnal.gov se renovó el 4-dic con la cadena DigiCert G5, cuya
+# raíz no está ni en las CA de la grid (X509_CERT_DIR, /etc/grid-security/certificates) ni en el bundle del contenedor SL7:
+# htgettoken da "SSLError: certificate verify failed". El bundle del sistema del AL9 de la dunegpvm sí la tiene: copiado
+# fuera del contenedor a la home (cp /etc/pki/tls/certs/ca-bundle.crt ~/ca-bundle-al9.crt), htgettoken lo usa con
+# --cafile (y --capath a un directorio que no existe, para que no use X509_CERT_DIR). Solo afecta a htgettoken; ifdh sigue
+# con sus CA. PERSIST_CAFILE= (vacío) para no usarlo.
+PERSIST_CAFILE=${PERSIST_CAFILE-$HOME/ca-bundle-al9.crt}
+CAOPTS=""; [[ -n "$PERSIST_CAFILE" && -r "$PERSIST_CAFILE" ]] && CAOPTS="--cafile=$PERSIST_CAFILE --capath=/nonexistent"
+export HTGETTOKENOPTS="-r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST $CAOPTS"
 # Si la vault caduca y hace falta el navegador, htgettoken no puede seguir solo: tiempo límite y mensaje visible.
-renew(){ local out; out=$(timeout 120 htgettoken -i dune --vaultserver htvaultprod.fnal.gov -r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST 2>&1) \
+renew(){ local out; out=$(timeout 120 htgettoken -i dune --vaultserver htvaultprod.fnal.gov -r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST $CAOPTS 2>&1) \
            || { echo "ERROR: no se pudo renovar el token sin navegador. Ejecuta a mano:"; \
-                echo "  htgettoken -i dune --vaultserver htvaultprod.fnal.gov -r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST"; \
+                echo "  htgettoken -i dune --vaultserver htvaultprod.fnal.gov -r interactive --vaulttokenfile=$VAULT_TOKEN_FILE_PERSIST $CAOPTS"; \
                 echo "y relanza (salta lo que ya está). Salida de htgettoken:"; echo "$out" | tail -5; fin 2>/dev/null; exit 1; }; }
 IFDH_TIMEOUT=${IFDH_TIMEOUT:-900}   # s por fichero; un ifdh colgado cuenta como fallo y se sigue
 size_of(){ stat -c %s "$1" 2>/dev/null || echo -1; }   # solo lee metadatos (también en /pnfs)
