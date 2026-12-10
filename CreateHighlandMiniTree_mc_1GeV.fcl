@@ -1,0 +1,11 @@
+# 1 GeV control samples (10-dic-2026), MC: as CreateHighlandMiniTree_data_1GeV.fcl. The MC has no beam
+# instrumentation: the events are chosen in the module by the PDG of the true beam particle (KeepTrueBeamPDGs,
+# before the expensive part of the module; the stage 2 recalibration still runs on all of them).
+# Run with FCL_TAG=1GeV in the jobscript.
+#include "CreateHighlandMiniTree_mc.fcl"
+
+physics.analyzers.highlandana.KeepTrueBeamPDGs:             [ 2212, -13, 211 ]
+physics.analyzers.highlandana.FullDumpTruePDGs:             []
+physics.analyzers.highlandana.MuCandidates:                 false
+physics.analyzers.highlandana.MuCandidatesWithoutBeamSlice: false
+physics.analyzers.highlandana.NominalBeamMom:               1.0

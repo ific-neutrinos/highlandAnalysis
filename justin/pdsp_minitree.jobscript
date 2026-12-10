@@ -13,6 +13,7 @@
 #   NEVENTS        eventos por fichero                (por defecto -1, todos)
 #   BEAM_MOM       momento nominal del haz en GeV (NominalBeamMom del fcl, 6.0 por defecto): elige la PID
 #                  de la instrumentación del haz en el módulo y los cortes de calidad del haz del análisis
+#   FCL_TAG        variante del fcl: CreateHighlandMiniTree_${MODE}_${FCL_TAG}.fcl (p. ej. 1GeV: muestras de control)
 #   DEBUG_GDB      1: corre lar bajo gdb (primer fichero del trabajo) y sale
 #   INPUT_TAR_DIR_LOCAL: directorio del tarball en cvmfs (justin-cvmfs-upload)
 #
@@ -97,7 +98,7 @@ command -v lar > /dev/null || { echo "ERROR: lar not found"; exit 1; }
 step "lar: $(command -v lar); HIGHLANDPATH=$HIGHLANDPATH; HIGHLANDPDPATH=$HIGHLANDPDPATH"
 
 # 4. Ficheros locales (la entrada se lee por xrootd, no se copia)
-FCL="CreateHighlandMiniTree_${MODE}.fcl"
+FCL="CreateHighlandMiniTree_${MODE}${FCL_TAG:+_$FCL_TAG}.fcl"
 OUT_DEFAULT="minitree_${MODE}.root"   # fileName del TFileService en el fcl
 cp "$RT/fcl/"CreateHighlandMiniTree*.fcl . || { echo "ERROR: fcl copy failed"; exit 1; }
 if [[ -n "${BEAM_MOM:-}" ]]; then   # la última asignación del fcl manda

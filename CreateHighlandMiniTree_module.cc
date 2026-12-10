@@ -303,6 +303,8 @@ private:
   std::vector<std::pair<UInt_t,UInt_t>> fUnstableHVTimeRanges; // same list as the unstable HV filter
   int         fFullDumpPrescale; // complete dump in 1 of every N events (0 = never)
   std::set<int> fFullDumpTruePDGs; // MC: complete dump of the events with any of these PDGs in the beam chain (not the beam particle)
+  std::set<int> fKeepTrueBeamPDGs; // MC: only the events whose true beam particle has one of these PDGs are saved (empty = all)
+  long        fNSkippedBeamPDG = 0; // MC: events not saved by KeepTrueBeamPDGs
   int         fCompressionSettings; // of the output file: 100*algorithm + level (208 LZMA 8, 505 ZSTD 5, 101 zlib 1)
   
   int         fMaxGeneration;
@@ -436,6 +438,9 @@ highlandAnalysis::CreateHighlandMiniTree::CreateHighlandMiniTree(fhicl::Paramete
   std::vector<int> dumpPDGs = p.get<std::vector<int>>("FullDumpTruePDGs", {});
   fFullDumpTruePDGs.insert(dumpPDGs.begin(), dumpPDGs.end());
 
+  std::vector<int> keepPDGs = p.get<std::vector<int>>("KeepTrueBeamPDGs", {});
+  fKeepTrueBeamPDGs.insert(keepPDGs.begin(), keepPDGs.end());
+
   std::vector<int> trajPDGs = p.get<std::vector<int>>("TrueTrajPDGs", {321,-321});
   fTrueTrajPDGs.insert(trajPDGs.begin(), trajPDGs.end());
 
@@ -476,6 +481,21 @@ void highlandAnalysis::CreateHighlandMiniTree::analyze(art::Event const & evt){
 	      << ", " << (evt.isRealData() ? "data" : "MC") << ", nominal momentum " << fNominalBeamMom
 	      << " GeV, #" << fNEvents+1 << " in this job)" << std::endl;
     std::cout << thin << std::endl;
+  }
+
+  //MC: keep only the events whose true beam particle has one of the chosen PDGs (KeepTrueBeamPDGs; control samples
+  //at 1 GeV). Checked first, before the caches (the backtracking of all the hits is the expensive part). The events
+  //not kept are not saved at all (no normalization). The MC has no beam instrumentation: in data the same selection
+  //is done in the fcl with ProtoDUNEBeamlineFilter (PID of the beam instrumentation)
+  if(!evt.isRealData() && !fKeepTrueBeamPDGs.empty()){
+    auto mcTruths = evt.getValidHandle<std::vector<simb::MCTruth>>(fGeneratorTag);
+    const simb::MCParticle* tb = mcTruths->empty() ? nullptr : truthUtil.GetGeantGoodParticle((*mcTruths)[0], evt);
+    if(!tb || !fKeepTrueBeamPDGs.count(tb->PdgCode())){
+      fNSkippedBeamPDG++;
+      if(fVerbose)std::cout << " not saved: true beam particle " << (tb ? std::to_string(tb->PdgCode()) : std::string("not found"))
+			    << " not in KeepTrueBeamPDGs" << std::endl << line << std::endl;
+      return;
+    }
   }
 
   //some reco1/reco2 events lack the Pandora products (run 5770, event 124878, without pandoraTrack).
@@ -2111,6 +2131,9 @@ void highlandAnalysis::CreateHighlandMiniTree::endJob(){
   Header* headerp = NULL;                                                                                                         
   fHeaderTree->Branch("POTInfo","Header",&headerp,32000,0);                                                                
   fHeaderTree->Fill();
+
+  if(!fKeepTrueBeamPDGs.empty())std::cout << "CreateHighlandMiniTree: " << fNSkippedBeamPDG
+					  << " events not saved (true beam particle not in KeepTrueBeamPDGs)" << std::endl;
 
   //delete last spill before exiting
   delete fspill;

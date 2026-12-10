@@ -14,7 +14,7 @@
 # por defecto filelist_<mode>.txt), FILES_PER_JOB (ficheros por trabajo, 1 por defecto; subir
 # WALL_SECONDS en proporción: hasta ~40 min por fichero de MC lejos de FNAL), RSS_MIB (8000 por
 # defecto: VmHWM máxima 6,96 GB en FermiGrid, workflow 23390),
-# WALL_SECONDS, BEAM_MOM (momento nominal en GeV para el NominalBeamMom del fcl; si la lista lleva
+# WALL_SECONDS, FCL_TAG (variante del fcl, p. ej. 1GeV), BEAM_MOM (momento nominal en GeV para el NominalBeamMom del fcl; si la lista lleva
 # <N>GeV en el nombre, se toma de ahí y tienen que coincidir; si no lo lleva, obligatorio), DRYRUN=1 (solo imprime el comando).
 set -eu
 [[ $# -lt 3 ]] && { sed -n '2,17p' "$0"; exit 1; }
@@ -51,6 +51,7 @@ CMD=(justin simple-workflow
      --workflow-id-file "$WFFILE")
 [[ -n "${LIST:-}" ]] && CMD+=(--env LIST="$LIST")
 [[ -n "$BEAM_MOM" ]] && CMD+=(--env BEAM_MOM="$BEAM_MOM")
+[[ -n "${FCL_TAG:-}" ]] && CMD+=(--env FCL_TAG="$FCL_TAG")
 [[ -n "${FILES_PER_JOB:-}" ]] && CMD+=(--env FILES_PER_JOB="$FILES_PER_JOB")
 [[ -n "${IMAGE:-}" ]] && CMD+=(--image "$IMAGE")
 if [[ -n "${SITES:-}" ]]; then

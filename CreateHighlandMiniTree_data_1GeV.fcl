@@ -1,0 +1,24 @@
+# 1 GeV control samples (10-dic-2026): stopping protons and mu/pi of the beam to validate the BDT of the K+ analysis.
+# Only what the beam particle needs: the beam slice, the PFParticles and unassociated hits near its ends
+# (CosmicsMode 2, UnassociatedHitsRadius) and nothing else (no mu candidates out of the beam slice).
+# Events: only those with a beam instrumentation PID compatible with mu, pi or p (no electrons), with
+# ProtoDUNEBeamlineFilter at the start of the stage 2 path; the analyzer only sees the events that pass the
+# whole path (the events without Pandora products, rejected by fmissing, are not saved either). No normalization.
+# Run with FCL_TAG=1GeV in the jobscript.
+#include "CreateHighlandMiniTree_data.fcl"
+#include "ProtoDUNEBeamlineFilter.fcl"
+
+physics.filters.fbeampid:                    @local::standard_protodunebeamlinefilter_Pion_1GeV
+physics.filters.fbeampid.AndParticles:       false
+physics.filters.fbeampid.IsElectron:         false
+physics.filters.fbeampid.IsMuon:             true
+physics.filters.fbeampid.IsPion:             true
+physics.filters.fbeampid.IsKaon:             false
+physics.filters.fbeampid.IsProton:           true
+physics.reco: [ fbeampid, fmissing, @sequence::protoDUNE_reco_data_stage2 ]
+physics.trigger_paths: [ reco ]
+physics.analyzers.highlandana.SelectEvents:  [ reco ]
+
+physics.analyzers.highlandana.MuCandidates:                 false
+physics.analyzers.highlandana.MuCandidatesWithoutBeamSlice: false
+physics.analyzers.highlandana.NominalBeamMom:               1.0
