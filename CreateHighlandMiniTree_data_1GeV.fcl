@@ -1,3 +1,5 @@
+#include "ProtoDUNEBeamlineFilter.fcl"
+#include "CreateHighlandMiniTree_data.fcl"
 # 1 GeV control samples (10-dic-2026): stopping protons and mu/pi of the beam to validate the BDT of the K+ analysis.
 # Only what the beam particle needs: the beam slice, the PFParticles and unassociated hits near its ends
 # (CosmicsMode 2, UnassociatedHitsRadius) and nothing else (no mu candidates out of the beam slice).
@@ -5,8 +7,6 @@
 # ProtoDUNEBeamlineFilter at the start of the stage 2 path; the analyzer only sees the events that pass the
 # whole path (the events without Pandora products, rejected by fmissing, are not saved either). No normalization.
 # Run with FCL_TAG=1GeV in the jobscript.
-#include "CreateHighlandMiniTree_data.fcl"
-#include "ProtoDUNEBeamlineFilter.fcl"
 
 physics.filters.fbeampid:                    @local::standard_protodunebeamlinefilter_Pion_1GeV
 physics.filters.fbeampid.AndParticles:       false
